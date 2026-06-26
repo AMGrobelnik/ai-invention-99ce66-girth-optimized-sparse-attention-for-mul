@@ -1,0 +1,157 @@
+\begin{thebibliography}{22}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Alon and Yahav(2021)]{Alon2021}
+Uri Alon and Eran Yahav.
+\newblock On the bottleneck of graph neural networks and its practical
+  implications.
+\newblock In \emph{International Conference on Learning Representations}, 2021.
+
+\bibitem[Bai et~al.(2023)Bai, Lv, Zhang, Lyu, Tang, Huang, Du, Liu, Zeng, Hou,
+  Dong, Tang, and Li]{Bai2023}
+Yushi Bai, Xin Lv, Jiajie Zhang, Hong Lyu, Jiankai Tang, Zhidian Huang,
+  Zhengxiao Du, Xiao Liu, Aohan Zeng, Lei Hou, Yuxiao Dong, Jie Tang, and
+  Juanzi Li.
+\newblock {LongBench}: A bilingual, multitask benchmark for long context
+  understanding.
+\newblock In \emph{Annual Meeting of the Association for Computational
+  Linguistics}, 2023.
+
+\bibitem[Beltagy et~al.(2020)Beltagy, Peters, and Cohan]{Beltagy2020}
+Iz~Beltagy, Matthew~E. Peters, and Arman Cohan.
+\newblock Longformer: The long-document transformer.
+\newblock \emph{arXiv preprint arXiv:2004.05150}, 2020.
+
+\bibitem[Chen et~al.(2024)Chen, Qian, Tang, Lai, Liu, Han, and Jia]{Chen2024}
+Yukang Chen, Shengju Qian, Haotian Tang, Xin Lai, Zhijian Liu, Song Han, and
+  Jiaya Jia.
+\newblock {LongLoRA}: Efficient fine-tuning of long-context large language
+  models.
+\newblock In \emph{International Conference on Learning Representations}, 2024.
+
+\bibitem[Child et~al.(2019)Child, Gray, Radford, and Sutskever]{Child2019}
+Rewon Child, Scott Gray, Alec Radford, and Ilya Sutskever.
+\newblock Generating long sequences with sparse transformers.
+\newblock \emph{arXiv preprint arXiv:1904.10509}, 2019.
+
+\bibitem[Cho et~al.(2022)Cho, Park, Park, and Park]{Cho2022}
+Sungjun Cho, Sungwoo Park, Sungwoo Park, and Sungwoo Park.
+\newblock Transformers meet stochastic block models: Attention with
+  data-adaptive sparsity and cost.
+\newblock In \emph{Neural Information Processing Systems}, 2022.
+
+\bibitem[Colbourn and Dinitz(2006)]{Colbourn2006}
+Charles~J. Colbourn and Jeffrey~H. Dinitz, editors.
+\newblock \emph{Handbook of Combinatorial Designs}.
+\newblock CRC Press, 2nd edition, 2006.
+
+\bibitem[Dao et~al.(2022)Dao, Fu, Ermon, Rudra, and R\'{e}]{Dao2022}
+Tri Dao, Daniel~Y. Fu, Stefano Ermon, Atri Rudra, and Christopher R\'{e}.
+\newblock {FlashAttention}: Fast and memory-efficient exact attention with
+  {IO}-awareness.
+\newblock In \emph{Neural Information Processing Systems}, 2022.
+
+\bibitem[Fossorier et~al.(2001)Fossorier, Mihaljevic, and Imai]{Fossorier2001}
+Marc P.~C. Fossorier, Miodrag Mihaljevic, and Hideki Imai.
+\newblock Reduced complexity iterative decoding of low-density parity check
+  codes based on belief propagation.
+\newblock \emph{IEEE Transactions on Communications}, 50\penalty0 (2):\penalty0
+  305--318, 2001.
+
+\bibitem[Gallager(1962)]{Gallager1962}
+Robert~G. Gallager.
+\newblock Low-density parity-check codes.
+\newblock \emph{IRE Transactions on Information Theory}, 8\penalty0
+  (1):\penalty0 21--28, 1962.
+\newblock \doi{10.1109/TIT.1962.1057683}.
+
+\bibitem[Gu et~al.(2022)Gu, Goel, and R\'{e}]{Gu2022}
+Albert Gu, Karan Goel, and Christopher R\'{e}.
+\newblock Efficiently modeling long sequences with structured state spaces.
+\newblock In \emph{International Conference on Learning Representations}, 2022.
+
+\bibitem[Hsieh et~al.(2024)Hsieh, Sun, Kriman, Acharya, Rekesh, Jia, and
+  Ginsburg]{Hsieh2024}
+Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shantanu Acharya, Dima Rekesh, Fei
+  Jia, and Boris Ginsburg.
+\newblock {RULER}: What's the real context size of your long-context language
+  models?
+\newblock \emph{arXiv preprint arXiv:2404.06654}, 2024.
+
+\bibitem[Jaszczur et~al.(2021)Jaszczur, Chowdhery, Mohiuddin, Kaiser, Gajewski,
+  Michalewski, and Kanerva]{Jaszczur2021}
+Sebastian Jaszczur, Aakanksha Chowdhery, Afroz Mohiuddin, Lukasz Kaiser,
+  Wojciech Gajewski, Henryk Michalewski, and Jonni Kanerva.
+\newblock Sparse is enough in scaling transformers.
+\newblock In \emph{Neural Information Processing Systems}, 2021.
+
+\bibitem[MacKay(1999)]{MacKay1999}
+David J.~C. MacKay.
+\newblock Good error-correcting codes based on very sparse matrices.
+\newblock \emph{IEEE Transactions on Information Theory}, 45\penalty0
+  (2):\penalty0 399--431, 1999.
+\newblock \doi{10.1109/18.748992}.
+
+\bibitem[Molloy and Reed(1995)]{Molloy1995}
+Michael Molloy and Bruce Reed.
+\newblock A critical point for random graphs with a given degree sequence.
+\newblock \emph{Random Structures \& Algorithms}, 6\penalty0 (2--3):\penalty0
+  161--180, 1995.
+\newblock \doi{10.1002/RSA.3240060204}.
+
+\bibitem[Roy et~al.(2021)Roy, Saffar, Vaswani, and Grangier]{Roy2021}
+Aurko Roy, Mohammad Saffar, Ashish Vaswani, and David Grangier.
+\newblock Efficient content-based sparse attention with routing transformers.
+\newblock \emph{Transactions of the Association for Computational Linguistics},
+  9:\penalty0 53--68, 2021.
+\newblock \doi{10.1162/tacl_a_00353}.
+
+\bibitem[Shirzad et~al.(2023)Shirzad, Velingker, Venkatachalam, Sutherland, and
+  Sinop]{Shirzad2023}
+Hamed Shirzad, Ameya Velingker, Balaji Venkatachalam, Danica~J. Sutherland, and
+  Ali~Kemal Sinop.
+\newblock Exphormer: Sparse transformers for graphs.
+\newblock In \emph{International Conference on Machine Learning}, 2023.
+
+\bibitem[Topping et~al.(2022)Topping, Giovanni, Chamberlain, Dong, and
+  Bronstein]{Topping2022}
+Jake Topping, Francesco~Di Giovanni, Benjamin~Paul Chamberlain, Xiaowen Dong,
+  and Michael~M. Bronstein.
+\newblock Understanding over-squashing and bottlenecks on graphs via curvature.
+\newblock In \emph{International Conference on Learning Representations}, 2022.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez,
+  Kaiser, and Polosukhin]{Vaswani2017}
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones,
+  Aidan~N. Gomez, Lukasz Kaiser, and Illia Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Neural Information Processing Systems}, pages 5998--6008,
+  2017.
+
+\bibitem[Xiao et~al.(2024)Xiao, Tian, Chen, Han, and Lewis]{Xiao2024}
+Guangxuan Xiao, Yuandong Tian, Beidi Chen, Song Han, and Mike Lewis.
+\newblock Efficient streaming language models with attention sinks.
+\newblock In \emph{International Conference on Learning Representations}, 2024.
+
+\bibitem[Zaheer et~al.(2020)Zaheer, Guruganesh, Dubey, Ainslie, Alberti,
+  Ontañón, Pham, Ravula, Wang, Yang, and Ahmed]{Zaheer2020}
+Manzil Zaheer, Guru Guruganesh, Kumar~Avinava Dubey, Joshua Ainslie, Chris
+  Alberti, Santiago Ontañón, Philip Pham, Anirudh Ravula, Qifan Wang,
+  Li~Yang, and Amr Ahmed.
+\newblock Big bird: Transformers for longer sequences.
+\newblock In \emph{Neural Information Processing Systems}, 2020.
+
+\bibitem[Zhang et~al.(2023)Zhang, Sheng, Zhou, Chen, Zheng, Cai, Song, Tian,
+  R\'{e}, Barrett, Wang, and Chen]{Zhang2023}
+Zhenyu Zhang, Ying Sheng, Tianyi Zhou, Tianlong Chen, Lianmin Zheng, Ruisi Cai,
+  Zhao Song, Yuandong Tian, Christopher R\'{e}, Clark~W. Barrett, Zhangyang
+  Wang, and Beidi Chen.
+\newblock {H2O}: Heavy-hitter oracle for efficient generative inference of
+  large language models.
+\newblock In \emph{Neural Information Processing Systems}, 2023.
+
+\end{thebibliography}

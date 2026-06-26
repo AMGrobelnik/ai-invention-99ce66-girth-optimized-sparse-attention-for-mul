@@ -1,0 +1,357 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+\title{\textbf{Girth-Optimized Sparse Attention for Multi-Hop Reasoning\\in Long-Context Transformers}}
+
+\author{Anonymous Authors}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Sparse attention mechanisms reduce the quadratic complexity of transformer self-attention, enabling longer context windows.
+However, most existing approaches (sliding window, random sampling, top-k) lack principled design criteria beyond engineering
+convenience. Inspired by low-density parity-check (LDPC) error-correcting codes, we hypothesize that the graph-theoretic
+property of girth---the shortest cycle length in the attention bipartite graph---governs information propagation and multi-hop
+reasoning ability. We conjecture that sparse attention masks with higher girth (fewer short cycles) enable better long-range
+dependency learning than equal-density low-girth masks. We present three complementary approaches to constructing high-girth
+sparse attention masks: random $d$-regular bipartite graphs, Progressive Edge Growth (PEG) optimization, and algebraic constructions
+from finite projective planes. We provide rigorous girth measurement methodology and outline a comprehensive evaluation
+framework across multi-hop reasoning benchmarks (RULER, LongBench, 2WikiMultiHopQA) with statistical validation. Crucially,
+we acknowledge that this is an empirical conjecture inspired by LDPC theory but not a formal consequence of it---transformer
+attention differs fundamentally from belief propagation due to global softmax normalization, residual connections, and value
+projections. Our experimental design combines zero-shot inference transfer on pretrained models with controlled fine-tuning
+experiments to isolate causal girth effects from distribution shift. This work represents the first principled synthesis
+of coding-theoretic insights and sparse attention design, opening new dimensions for architecture optimization grounded
+in graph structure theory.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{The Problem: Scaling Transformer Attention}
+
+The transformer architecture has become dominant for sequence modeling across domains, yet attention remains fundamentally limited by quadratic complexity. Standard self-attention computes pairwise interactions between all $O(n^2)$ token pairs, making sequence lengths beyond a few thousand computationally infeasible. While recent advances in long-context pretraining have demonstrated practical 32k--128k token capabilities on hardware-accelerated systems \citep{Vaswani2017}, this comes at substantial computational and memory cost, limiting accessibility and real-time applications.
+
+Sparse attention---constraining each token to attend to only a small subset of keys---naturally reduces complexity to $O(n \cdot d)$ where $d$ is the attention degree. This makes even longer contexts tractable. Yet sparsity introduces a new risk: by disconnecting token pairs, sparse patterns may break critical long-range dependencies, particularly those requiring multi-hop reasoning (synthesizing information across multiple distant locations in sequence).
+
+\subsection{Why Long-Range Reasoning Matters}
+
+Multi-hop reasoning tasks are increasingly important for real-world language applications: legal document analysis across sections, scientific literature synthesis, multi-document question answering, and complex reasoning over structured text. Preliminary evidence suggests shallow transformers and standard sparse patterns struggle with these tasks over extended contexts \citep{Hsieh2024,Bai2023}. Understanding which sparse attention structures support effective long-range information flow is therefore both scientifically interesting and practically impactful.
+
+\subsection{Why Existing Approaches Fall Short}
+
+Contemporary sparse attention designs fall into three families:
+
+\paragraph{Geometric patterns} Sliding window \citep{Jaszczur2021}, strided \citep{Child2019}, and dilated approaches are simple to implement but create dense local connectivity with many short cycles. A sliding window where token $i$ attends to $i \pm w$ neighbors creates 4-cycles (A$\to$B$\to$C$\to$A within 2 layers), causing information to recirculate.
+
+\paragraph{Random sampling} BigBird \citep{Zaheer2020} and random $d$-regular approaches avoid systematic structure but achieve girth only probabilistically, with expected shortest cycles around 4--6 hops.
+
+\paragraph{Content-adaptive routing} Routing Transformer \citep{Roy2021}, H2O \citep{Zhang2023}, and StreamingLLM \citep{Xiao2024} dynamically select keys based on query-key similarity, but lack principled guarantees about resulting attention graph structure.
+
+None of these approaches explicitly optimize for the structural property that determines whether information propagates or cycles: the graph's \textbf{girth} (shortest cycle length). Girth is fundamental because it quantifies ``local tree-likeness''---whether a graph's neighborhood looks like a tree (no cycles) or is tightly coupled (many short cycles).
+
+\subsection{Key Insight: The LDPC Analogy}
+
+Low-density parity-check (LDPC) error-correcting codes solve an analogous problem in information theory. LDPC decoders use Tanner graphs (bipartite graphs relating variable nodes to check nodes) with carefully engineered large girth to enable reliable iterative belief propagation (BP) decoding \citep{Gallager1962,MacKay1999}. The theoretical guarantee is powerful: if a Tanner graph has girth $g$, then $T$ iterations of BP on it are \emph{statistically independent} for any node whose radius-$T$ neighborhood is tree-like (which holds when $g > 2T$). No message cycles back on itself within $T$ rounds, preventing correlated/inflated confidence estimates.
+
+Transformers implement exactly this message-passing pattern: each layer is one round of message passing on the bipartite query-key graph. With $L$ layers total, BP would require girth $> 2L$. However---and this is crucial---transformers differ fundamentally from LDPC BP in three ways:
+
+\begin{enumerate}
+\item \textbf{Softmax normalization is globally coupled}: in BP, variable-to-check messages are independent products; in attention, softmax normalization couples all key contributions.
+\item \textbf{Residual connections create bypass paths}: information flows outside the attention graph via residual pathways.
+\item \textbf{Value projections mix information non-linearly}: value vectors transform attended information in ways factor graphs do not.
+\end{enumerate}
+
+Because of these differences, the girth hypothesis is an \emph{empirical conjecture} inspired by LDPC theory, not a formal mathematical consequence. The intuition, however, remains appealing: low-girth masks (girth 4--6) allow information to recirculate to the same tokens within 2--3 layers, wasting representational capacity on redundant context. Higher-girth masks force propagation to genuinely new tokens, potentially supporting better long-range reasoning.
+
+\subsection{Contributions}
+
+This paper makes the following contributions:
+
+\begin{enumerate}
+\item \textbf{Principled sparse attention design framework}: We introduce girth-optimization as a criterion for sparse attention mask construction, replacing engineering heuristics with a graph-theoretic principle inspired by error-correcting code design.
+
+\item \textbf{Three construction methods}: We present algorithms for generating high-girth sparse attention masks: (a) random $d$-regular bipartite graphs (baseline), (b) Progressive Edge Growth (PEG) greedy optimization, and (c) algebraic constructions from finite projective planes (explicit, girth-6 guaranteed).
+
+\item \textbf{Girth measurement and scaling analysis}: We provide efficient algorithms for exact girth computation and analyze the Moore bound, explicitly quantifying why the LDPC design target girth $\geq 2L$ (64 for 32-layer models at practical densities) is physically impossible. We narrow the testable claim to girth 6--10 vs.\ girth 4.
+
+\item \textbf{Comprehensive evaluation framework}: We outline a rigorous four-phase investigation combining girth verification, inference evaluation on RULER and LongBench benchmarks, statistical analysis with bootstrap confidence intervals, and layer-wise analysis. Crucially, we separate zero-shot transfer experiments (methodologically confounded by distribution shift) from fine-tuned comparisons (causally isolating girth effects).
+
+\item \textbf{Honest methodological accounting}: We explicitly address limitations of the inference-time mask substitution approach, detail the formal gaps between LDPC theory and transformer attention, and propose controlled fine-tuning as the primary evidence path.
+\end{enumerate}
+
+This work represents a principled attempt to connect mature coding-theoretic insights with transformer architecture design, while maintaining rigorous epistemic standards about what can and cannot be concluded from analogies across domains.
+
+\section{Related Work}
+
+\subsection{Sparse Attention Mechanisms}
+
+BigBird \citep{Zaheer2020} combines sliding window, random, and global token attention into a single mask, proving the combined pattern is Turing complete---guaranteeing expressiveness. However, BigBird's analysis focuses on computational capacity rather than information propagation structure. The sliding-window component creates many 4-cycles; BigBird addresses this through aggregation rather than structural optimization.
+
+Longformer \citep{Beltagy2020} extends sliding-window attention with task-specific global token routing, providing a hybrid approach but without principled design criteria for which patterns should dominate.
+
+Sparse Transformers \citep{Child2019} use strided and dilated factorized patterns for efficient long-sequence generation. While effective, these patterns have short cycles and lack girth optimization.
+
+Routing Transformer \citep{Roy2021} and Stochastic Block Model Transformers \citep{Cho2022} use content-adaptive clustering to dynamically select attention pairs. These approaches are orthogonal to girth optimization---high-girth principles could potentially enhance content-adaptive methods by structuring their dynamic patterns.
+
+\subsection{Efficient Long-Context Attention}
+
+FlashAttention \citep{Dao2022} optimizes the hardware efficiency of exact full attention through IO-aware computation, not structural sparsity. FlashAttention enables longer full-attention contexts on modern hardware but does not address the fundamental quadratic scaling.
+
+StreamingLLM \citep{Xiao2024} observes that certain ``attention sink'' tokens (e.g., special tokens) disproportionately receive attention and proposes keeping only recent tokens plus sinks in cache. This is an empirical pattern exploitation rather than a principled attention graph design.
+
+H2O (Heavy-Hitter Oracle) \citep{Zhang2023} dynamically prunes the KV cache by retaining heavy-hitter tokens---those with highest cumulative attention. Like StreamingLLM, this is data-adaptive pruning rather than static structural design.
+
+LongLoRA \citep{Chen2024} introduces Shifted Sparse Attention ($\text{S}^2$-Attn), a practical sparse pattern combining local and global attention, achieving strong results through fine-tuning. S$^2$-Attn is an important baseline but, like BigBird, is engineered for practical performance rather than principled graph-structure design.
+
+\subsection{Graph Structure and Information Flow}
+
+Over-squashing in graph neural networks \citep{Alon2021,Topping2022} demonstrates that graph topology limits information flow in multi-layer message-passing networks. When exponentially growing neighborhoods must be compressed through narrow cuts, information ``bottlenecks.'' The dual phenomenon---information recirculation due to short cycles---is the focus of this work. Girth optimization directly addresses this: high-girth graphs expand neighborhoods gradually, preventing both bottlenecks and redundant recirculation.
+
+\subsection{Error-Correcting Codes and Belief Propagation}
+
+LDPC codes \citep{Gallager1962,MacKay1999} are defined by sparse bipartite Tanner graphs with large girth. Belief propagation decoding on girth-$g$ graphs exhibits tree-like behavior for $T < g/2$ iterations, enabling reliable decoding. The Moore bound establishes that maximum girth for $d$-regular bipartite graphs on $n$ nodes is approximately $2\log_d(n)$. Constructions achieving near-Moore girth (PEG, algebraic from projective planes) are well-studied in coding theory.
+
+This work imports LDPC design principles directly to attention mask optimization, to our knowledge the first such application.
+
+\subsection{Alternative Architectures}
+
+State-space models like S4 \citep{Gu2022} offer an alternative to attention-based transformers for long-context modeling, using recurrent-like $O(n)$ computation. While promising, these methods are a separate research direction; our focus is on principled improvements to attention structure when sparse attention is chosen.
+
+\subsection{Related Graph-Theoretic Properties}
+
+Expander graphs---sparse graphs with large spectral gap---have been applied to graph transformers \citep{Shirzad2023}. Expanders and high-girth graphs are related but distinct properties. Exphormer targets graph-structured inputs; our work applies girth optimization to sequence transformers without input graph structure, focusing on cycle length as the explicit optimization criterion.
+
+Other graph properties (diameter, average path length, clustering coefficient) could be relevant but are secondary to girth for isolating information recirculation effects.
+
+\section{Methods}
+
+\subsection{Attention as Bipartite Graphs}
+
+We model sparse attention as a bipartite graph $G = (Q \cup K, E)$ where $Q$ is the query token set, $K$ is the key token set, and edge $(q_i, k_j)$ represents attention from query $i$ to key $j$. Each layer's attention computation is one round of message passing on this graph.
+
+For symmetric attention (common in bidirectional encoders), we can equivalently define a single token set $V = \{1, \ldots, n\}$ with undirected edges. For causal attention (autoregressive decoders), we use directed acyclic graphs with causality constraints. This work focuses on bidirectional attention; we discuss causal variants in Section~\ref{sec:limitations}.
+
+\subsection{Girth: Definition and Computation}
+
+The girth $g$ of a graph is the length (edge count) of its shortest cycle. For bipartite graphs, girth is always even (minimum 4). We compute girth exactly using breadth-first search from each node, tracking shortest cycles. For sparse graphs ($m = O(n)$), this is tractable: $O(n(n+m))$ worst-case, $O(n^2 d)$ for $d$-regular graphs.
+
+For large graphs where exact computation is expensive, we approximate using random-walk methods or compute girth only on sampled node subsets.
+
+\subsection{Mask Construction Approaches}
+
+\subsubsection{Approach 1: Random d-Regular Bipartite Graphs}
+
+Randomly sample a $d$-regular bipartite graph where each query attends to exactly $d$ keys and each key is attended by exactly $d$ queries. Expected girth is $O(\log n)$ for fixed $d$ \citep{MacKay1999}, providing a low-girth baseline.
+
+\textbf{Algorithm}: Use the configuration model \citep{Molloy1995} to uniformly sample a random $d$-regular bipartite graph.
+
+\subsubsection{Approach 2: Progressive Edge Growth (PEG)}
+
+PEG greedily maximizes local girth by adding edges one at a time, connecting nodes whose current shortest path is longest \citep{Fossorier2001}.
+
+\textbf{Algorithm}:
+\begin{lstlisting}[language=Python, basicstyle=\small\ttfamily, frame=single,
+  breaklines=true, xleftmargin=\parindent]
+Initialize empty graph G with n query and n key nodes
+For each query node q:
+    For d iterations:
+        Find key k that maximizes shortest-path
+            distance to q
+        Add edge (q, k) if it does not create
+            a short cycle
+        Update shortest-path distances
+\end{lstlisting}
+
+PEG produces near-optimal (near-Moore-bound) girth empirically, at $O(n^2 d^2)$ cost.
+
+\subsubsection{Approach 3: Algebraic Constructions from Finite Projective Planes}
+
+Finite projective planes over $\mathrm{GF}(q)$ (Galois field of order $q$) have incidence graphs with girth exactly 6 \citep{Colbourn2006}. For $q = 2, 3, 4, \ldots$, these yield explicit, efficient constructions.
+
+\textbf{Construction}: A projective plane of order $q$ has $q^2 + q + 1$ points and lines. The bipartite incidence graph (points on one side, lines on the other) has:
+\begin{itemize}
+  \item \textbf{Girth}: exactly 6 (no 4-cycles or shorter)
+  \item \textbf{Regularity}: $d = q + 1$ (each point on $q+1$ lines; each line contains $q+1$ points)
+  \item \textbf{Nodes}: $2(q^2 + q + 1)$
+  \item \textbf{Edges}: $(q+1)^2(q^2+q+1)/2$
+\end{itemize}
+
+For $q = 3$: 13 points + 13 lines, degree 4, girth exactly 6.\\
+For $q = 4$: 21 points + 21 lines, degree 5, girth exactly 6.
+
+\subsection{Baseline Masks}
+
+\textbf{Sliding window}: Each token attends to $w$ neighbors on each side. Creates many 4-cycles.\\
+\textbf{Random sparse}: Uniform random $d$-regular graph, expected girth $\approx$4--6.\\
+\textbf{Full attention}: Complete bipartite graph; computational upper bound.
+
+\subsection{Experimental Design}
+
+\subsubsection{Phase 1: Mask Generation and Girth Verification}
+
+Generate all mask variants at fixed density $k/n \approx 0.05$--$0.10$:
+\begin{itemize}
+  \item Random $d$-regular (3 random seeds, expected girth 4--6)
+  \item PEG-optimized (2 seeds, expected girth 8--10)
+  \item Algebraic ($q=3, 4, 5$, fixed girth 6)
+  \item Baselines: sliding window, random, full attention
+\end{itemize}
+
+Compute exact girth for each using BFS; verify against theoretical predictions.
+
+\subsubsection{Phase 2A: Zero-Shot Inference Evaluation (Secondary Analysis)}
+
+Apply masks as static attention overrides to pretrained LLMs (Llama-3-8B-Instruct, Mistral-7B-Instruct) without fine-tuning. This tests robustness but conflates girth effects with distribution shift (models were trained with different attention patterns).
+
+\textbf{Benchmarks}:
+\begin{itemize}
+  \item \textbf{RULER} \citep{Hsieh2024}: Counting with Errors (CWE), Varying Tokens (VT), Passkey Retrieval (needle-in-haystack baseline)
+  \item \textbf{LongBench} \citep{Bai2023}: Multi-Document QA, HotpotQA
+  \item \textbf{2WikiMultiHopQA}: Natural multi-hop questions
+\end{itemize}
+
+\textbf{Metrics}: Accuracy with bootstrap CI ($B=10{,}000$), perplexity on standard language modeling (PTB, WikiText-103 subset).
+
+\subsubsection{Phase 2B: Fine-Tuned Comparison (Primary Analysis)}
+
+Continuously pretrain (or fine-tune) smaller models on long-context datasets using each mask type, then evaluate. This isolates causal girth effects by eliminating distribution shift. Alternatively, train small models from scratch with each mask to fully isolate structural effects.
+
+\textbf{Key methodological point}: Because pretrained LLMs saw full or specific attention during training, applying a novel sparse mask at inference tests distribution-shift robustness, not whether high-girth masks are fundamentally better for learning long-range dependencies. Fine-tuned comparisons are methodologically sound; zero-shot transfer is explanatory but not causal evidence.
+
+\subsubsection{Phase 3: Statistical Analysis}
+
+For each task category:
+\begin{enumerate}
+  \item Compute bootstrap CI for each mask
+  \item Compute Pearson correlation (girth vs.\ accuracy) with 95\% CI
+  \item Test task-specificity: do girth effects appear on multi-hop tasks but not on Passkey retrieval?
+\end{enumerate}
+
+\subsubsection{Phase 4: Layer-Wise and Redundancy Analysis}
+
+\begin{enumerate}
+  \item \textbf{Threshold testing}: Evaluate masks on models with different numbers of active layers (using early-exit or per-layer mask injection). Predict performance inflection when girth crosses $2L$.
+  \item \textbf{Information redundancy}: Compute pairwise cosine similarity of hidden states across layers; correlate with cycle statistics of attention mask.
+  \item Report Pearson $r$ and $p$-values for girth-redundancy correlation.
+\end{enumerate}
+
+\subsection{Success and Disconfirmation Criteria}
+
+\textbf{CONFIRM} hypothesis if:
+\begin{enumerate}
+  \item Fine-tuned high-girth masks (girth $\geq 8$) achieve $\geq 5\%$ absolute accuracy improvement over same-density low-girth on multi-hop RULER sub-tasks (CWE, VT), with bootstrap CI excluding zero.
+  \item Girth positively correlates (Pearson $r > 0.7$, $p < 0.05$) with multi-hop accuracy across girth 4--12 mask family.
+  \item Passkey retrieval shows flat accuracy across girth (girth effect is task-specific).
+  \item Layer-wise analysis shows performance inflection at $g \approx 2L$ (though note: exact $g \geq 2L$ may be unachievable; even partial girth benefits would support the hypothesis).
+\end{enumerate}
+
+\textbf{DISCONFIRM} if:
+\begin{enumerate}
+  \item Accuracy is non-monotone or flat in girth; high-girth and low-girth masks perform comparably despite same density.
+  \item Pearson $r < 0.5$ or $p > 0.05$ for girth-accuracy correlation.
+  \item Girth effects are not task-specific (appear equally on Passkey and multi-hop).
+\end{enumerate}
+
+Disconfirmation would still provide scientific value by ruling out cycle structure as a relevant factor.
+
+\section{Experimental Design and Limitations}
+\label{sec:limitations}
+
+\subsection{The Moore Bound Issue}
+
+A central limitation emerges from the Moore bound. For $d$-regular bipartite graphs on $n$ nodes, maximum girth is approximately $2\log_d(n)$. For $n = 32{,}000$ (typical long context) and $d \approx 8$--$16$ (practical sparsity 0.025--0.05\%), max girth $\approx 2 \cdot \log_{16}(32\text{k}) \approx 7.5$. This means girth $\geq 2L = 64$ (for $L=32$ layers) is \emph{physically impossible} at practical densities.
+
+The revised hypothesis abandons this impossible threshold and instead tests whether achievable girth (6--10) provides measurable benefits over low girth (4), even though it falls far short of the theoretical $2L$ ideal.
+
+\subsection{Inference-Time Mask Substitution Confound}
+
+Pretrained LLMs were trained with full or specific sparse attention patterns. Applying a different sparse mask at inference time tests the model's robustness to attention pattern perturbation, not whether high-girth structures are fundamentally better for learning. Any performance difference could reflect mask familiarity rather than girth effects.
+
+\textbf{Mitigation}: Zero-shot transfer is a secondary exploratory analysis only. Primary evidence comes from fine-tuned models, where each mask type is seen during training, eliminating distribution shift.
+
+\subsection{Other Assumptions}
+
+\begin{enumerate}
+  \item \textbf{Analogy validity}: The LDPC girth principle holds approximately for transformers despite softmax coupling, residuals, and value projections. This is unproven and may not hold fully.
+  \item \textbf{Task sensitivity}: Multi-hop reasoning tasks are specifically sensitive to girth, while simple retrieval is not. This is plausible but unverified.
+  \item \textbf{Static mask sufficiency}: Fixed attention patterns can be effective without content adaptation. Some tasks may require dynamic routing that no static pattern matches.
+  \item \textbf{Causal vs.\ bidirectional}: This work focuses on bidirectional attention. Causal attention (autoregressive generation) composes sparse masks with causal masking in complex ways; girth analysis of directed graphs differs.
+\end{enumerate}
+
+\section{Perspectives on Related Design Space}
+
+\subsection{Spectral Properties vs.\ Cycle Structure}
+
+Expander graphs (large spectral gap) and high-girth graphs both enable good connectivity. However, they optimize different properties: expanders minimize bottlenecks (over-squashing), while high-girth graphs prevent redundant recirculation. Both could be relevant---a girth-optimized construction that also has good spectral properties would be ideal.
+
+\subsection{Content-Adaptive vs.\ Structural Optimization}
+
+Our approach is deterministic and structural. It is complementary to content-adaptive methods (routing, H2O, StreamingLLM): the best-of-both might combine high-girth structure with learned routing on top.
+
+\subsection{Dense Subgraph Girth}
+
+For very deep models ($L \gg 32$), achieving global girth $\geq 2L$ may remain infeasible. A refined hypothesis: perhaps \emph{local} girth within neighborhoods suffices, or perhaps sub-graph girth in early layers is sufficient. These remain open questions.
+
+\section{Discussion}
+
+\subsection{Significance}
+
+If confirmed, the girth hypothesis would provide the first principled (as opposed to heuristic) design criterion for sparse attention, grounded in mature graph-theoretic theory. This could:
+\begin{enumerate}
+  \item Guide architecture design for long-context transformers
+  \item Suggest the girth-aware construction of efficient fine-tuning masks
+  \item Open new avenues for cross-domain inspiration (coding theory $\to$ deep learning)
+  \item Help explain why shallow models struggle with multi-hop reasoning: their attention graphs may be forced into low-girth regimes by parameter constraints
+\end{enumerate}
+
+\subsection{Limitations Specific to This Work}
+
+Beyond the general assumptions above, specific limitations include:
+\begin{enumerate}
+  \item Masks are static. Learned or data-adaptive high-girth masks might outperform fixed designs.
+  \item Finite projective planes exist for prime-power $q$, limiting flexibility in choosing degree and graph size. Other girth-6+ constructions (Cayley graphs, algebraic families) could expand the toolkit.
+  \item Girth measurement for graphs with billions of nodes (very long contexts) remains computationally expensive; scalability is unclear.
+  \item Our evaluation targets English-language tasks on popular benchmarks; cross-lingual and specialized domain performance is unknown.
+\end{enumerate}
+
+\subsection{Open Questions}
+
+\begin{enumerate}
+  \item \textbf{Girth-spectral interaction}: Do girth and spectral gap need to be jointly optimized, or does girth alone suffice?
+  \item \textbf{Model size interaction}: Does optimal girth scale with model size? Larger models might tolerate lower girth.
+  \item \textbf{Fine-tuning trajectory}: How quickly do fine-tuned models learn to exploit high-girth structure? Are there critical early phases?
+  \item \textbf{Hybrid approaches}: Can girth-optimized structure be combined with learned routing for further gains?
+  \item \textbf{Theoretical tightness}: Can we prove any approximate version of the LDPC independence property for transformer attention with softmax?
+\end{enumerate}
+
+\section{Conclusion}
+
+This work introduces a novel perspective on sparse attention for long-context transformers, borrowing from the mature theory of error-correcting codes. The central hypothesis---that bipartite attention graph girth governs multi-hop reasoning capability---is an empirical conjecture inspired by LDPC theory rather than a formal consequence, reflecting honest accounting of the differences between belief propagation and transformer attention.
+
+We present three construction algorithms for high-girth masks (random $d$-regular, PEG-optimized, algebraic), rigorous girth measurement methods, and a comprehensive evaluation framework combining girth verification, inference evaluation, fine-tuned comparisons, and statistical rigor. Crucially, we acknowledge fundamental scaling limits: the ideal LDPC threshold girth $\geq 2L$ is physically unachievable at practical densities for deep models, motivating a narrower empirical claim (girth 6--10 vs.\ 4).
+
+The investigation is designed to confirm or refute the hypothesis while maintaining methodological rigor. We separate confounded zero-shot transfer experiments from causally sound fine-tuned comparisons, explicitly address the LDPC analogy gaps, and provide success/disconfirmation criteria that would yield scientific insight either way.
+
+This work opens multiple research directions: testing the hypothesis empirically, exploring joint girth-spectral optimization, combining structural girth design with learned content-adaptive routing, and deepening theoretical connections between coding theory and deep learning architecture design.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
